@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AttestationRepository } from '@/lib/repositories/attestation.repository';
-import { SASClient } from '@/lib/solana/sas-client';
+import { verifyAttestation as verifySasAttestation } from '@/lib/solana/sas-client';
 import crypto from 'crypto';
 
 /**
@@ -56,19 +56,22 @@ export async function GET(
       });
     }
 
-    // Verify on-chain (if SAS is implemented)
-    let onChainVerification: any = null;
+    // Verify on-chain
+    let onChainVerification = false;
     try {
-      const sasClient = new SASClient();
-      onChainVerification = await sasClient.verifyAttestation(attestation.attestationId);
+      onChainVerification = await verifySasAttestation(attestation.attestationId);
     } catch (error) {
-      console.warn('On-chain verification not yet implemented:', error);
+      console.warn('On-chain verification failed:', error);
       // Continue with database verification even if on-chain fails
     }
 
     // Verify attestation hash
     const computedHash = computeAttestationHash(attestation.attestationData);
     const hashMatch = computedHash === attestation.attestationHash;
+
+    // Determine network and generate blockchain explorer URLs
+    const network = process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet';
+    const clusterParam = network === 'devnet' ? '?cluster=devnet' : network === 'testnet' ? '?cluster=testnet' : '';
 
     // Return verification result
     return NextResponse.json({
@@ -84,13 +87,16 @@ export async function GET(
         transactionSignature: attestation.transactionSignature,
         schemaId: attestation.schemaId,
         issuer: 'VerifyOnce',
-        explorerUrl: `https://explorer.solana.com/tx/${attestation.transactionSignature}${
-          process.env.SOLANA_NETWORK === 'devnet' ? '?cluster=devnet' : ''
-        }`,
+        blockchain: {
+          network,
+          solscanUrl: `https://solscan.io/tx/${attestation.transactionSignature}${clusterParam}`,
+          solanaExplorerUrl: `https://explorer.solana.com/tx/${attestation.transactionSignature}${clusterParam}`,
+          attestationPdaUrl: `https://solscan.io/account/${attestation.attestationId}${clusterParam}`,
+        },
       },
       verification: {
         hashMatch,
-        onChain: onChainVerification,
+        onChainVerified: onChainVerification,
         verifiedAt: new Date().toISOString(),
       },
       message: 'Attestation is valid and verified',

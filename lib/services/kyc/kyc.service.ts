@@ -19,6 +19,7 @@ import { VerificationRepository } from '@/lib/repositories/verification.reposito
 import { AttestationRepository } from '@/lib/repositories/attestation.repository';
 import { DocumentRepository } from '@/lib/repositories/document.repository';
 import { AuditService } from '@/lib/services/audit.service';
+import { AttestationService } from '@/lib/services/attestation.service';
 import {
   VerificationRequest,
   VerificationResult,
@@ -371,51 +372,49 @@ export class KYCService {
     userId: string,
     verificationId: string,
     result: VerificationResult
-  ): Promise<Attestation> {
-    // TODO: Generate Solana attestation using SAS
-    // For now, create database record
+  ): Promise<void> {
+    console.log('\n🎖️  Starting attestation generation...');
+    console.log('  User ID:', userId);
+    console.log('  Verification ID:', verificationId);
+    console.log('  Verification Level:', result.verificationLevel);
 
-    const expirationMonths = {
-      BASIC: 12,
-      ENHANCED: 24,
-      INSTITUTIONAL: 36,
-    };
+    try {
+      // Create attestation service
+      const attestationService = new AttestationService();
 
-    const months = expirationMonths[result.verificationLevel];
-    const expiresAt = new Date();
-    expiresAt.setMonth(expiresAt.getMonth() + months);
+      // Create attestation on Solana and store in database
+      const attestationResult = await attestationService.createAttestationForVerification(
+        verificationId
+      );
 
-    // Generate placeholder IDs for blockchain fields (will be replaced when SAS is integrated)
-    const attestationId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    const attestationHash = `0x${Buffer.from(attestationId).toString('hex')}`;
-    const transactionSignature = `temp-sig-${Date.now()}`;
+      console.log('✅ Attestation created successfully!');
+      console.log('  Attestation ID:', attestationResult.attestation.attestationId);
+      console.log('  Transaction:', attestationResult.attestation.transactionSignature);
+      console.log('  Solscan:', attestationResult.solscanUrl);
 
-    return this.attestationRepository.create({
-      user: {
-        connect: { id: userId }
-      },
-      verification: {
-        connect: { id: verificationId }
-      },
-      attestationId,
-      attestationHash,
-      transactionSignature,
-      schemaId: 'temp-schema-v1',
-      attestationData: {
-        verificationLevel: result.verificationLevel,
-        jurisdiction: result.results.jurisdiction || 'US',
-        amlCompliant: result.results.amlClear || false,
-        riskScore: result.results.riskScore || 0,
-        biometricVerified: result.results.biometricMatch || false,
-      },
-      verificationLevel: result.verificationLevel,
-      jurisdiction: result.results.jurisdiction || 'US',
-      amlCompliant: result.results.amlClear || false,
-      riskScore: result.results.riskScore || 0,
-      biometricVerified: result.results.biometricMatch || false,
-      issuedAt: new Date(),
-      expiresAt,
-    });
+    } catch (error: any) {
+      console.error('❌ Failed to create attestation:', error);
+      console.error('  Error message:', error.message);
+
+      // Don't throw - we don't want verification to fail if attestation creation fails
+      // The attestation can be created later via a retry mechanism
+      console.log('⚠️  Verification approved but attestation creation failed');
+      console.log('  Attestation can be retried later');
+
+      // Log the error for manual intervention
+      await this.auditService.log({
+        userId,
+        action: 'ATTESTATION_CREATED',
+        resourceType: 'attestation',
+        description: 'Attestation creation failed but verification approved',
+        success: false,
+        errorMessage: error.message,
+        metadata: {
+          verificationId,
+          verificationLevel: result.verificationLevel,
+        },
+      });
+    }
   }
 
   private async trackVerificationCost(

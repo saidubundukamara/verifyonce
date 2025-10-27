@@ -48,6 +48,10 @@ export const GET = withAuth(async (request: NextRequest, { userId, params }) => 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://verifyonce.com';
     const verifyUrl = `${baseUrl}/verify/${attestation.attestationId}`;
 
+    // Determine Solana network
+    const network = process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet';
+    const solscanUrl = `https://solscan.io/tx/${attestation.transactionSignature}?cluster=${network}`;
+
     // Create QR code data with signature for integrity
     const qrData = {
       type: 'verifyonce_attestation',
@@ -56,6 +60,10 @@ export const GET = withAuth(async (request: NextRequest, { userId, params }) => 
       verify_url: verifyUrl,
       level: attestation.verificationLevel,
       expires_at: attestation.expiresAt.toISOString(),
+      blockchain: 'solana',
+      network,
+      tx_signature: attestation.transactionSignature,
+      solscan_url: solscanUrl,
       signature: generateSignature(attestation.attestationId),
     };
 
@@ -97,6 +105,9 @@ export const GET = withAuth(async (request: NextRequest, { userId, params }) => 
         errorCorrectionLevel,
       });
 
+      const network = process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet';
+      const solscanUrl = `https://solscan.io/tx/${attestation.transactionSignature}?cluster=${network}`;
+
       return NextResponse.json({
         success: true,
         qrCode,
@@ -105,6 +116,10 @@ export const GET = withAuth(async (request: NextRequest, { userId, params }) => 
           attestationId: attestation.attestationId,
           level: attestation.verificationLevel,
           expiresAt: attestation.expiresAt,
+          transactionSignature: attestation.transactionSignature,
+          solscanUrl,
+          network,
+          blockchain: 'solana',
         },
       });
     }

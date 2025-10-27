@@ -56,6 +56,10 @@ export const GET = withAuth(async (request: NextRequest, { userId }) => {
       revoked: attestations.filter(a => a.revokedAt !== null).length,
     };
 
+    // Determine network for blockchain links
+    const network = process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet';
+    const clusterParam = network === 'devnet' ? '?cluster=devnet' : network === 'testnet' ? '?cluster=testnet' : '';
+
     return NextResponse.json({
       success: true,
       attestations: filtered.map(a => ({
@@ -71,6 +75,10 @@ export const GET = withAuth(async (request: NextRequest, { userId }) => {
         riskScore: a.riskScore,
         biometricVerified: a.biometricVerified,
         transactionSignature: a.transactionSignature,
+        blockchain: {
+          network,
+          solscanUrl: `https://solscan.io/tx/${a.transactionSignature}${clusterParam}`,
+        },
         status: getAttestationStatus(a),
       })),
       stats,

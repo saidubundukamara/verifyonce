@@ -52,6 +52,10 @@ export const GET = withAuth(async (request: NextRequest, { userId, params }) => 
       },
     });
 
+    // Determine network and generate blockchain explorer URLs
+    const network = process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet';
+    const clusterParam = network === 'devnet' ? '?cluster=devnet' : network === 'testnet' ? '?cluster=testnet' : '';
+
     return NextResponse.json({
       success: true,
       attestation: {
@@ -78,9 +82,17 @@ export const GET = withAuth(async (request: NextRequest, { userId, params }) => 
           provider: verification.provider,
           completedAt: verification.completedAt,
         } : null,
-        explorerUrl: `https://explorer.solana.com/tx/${attestation.transactionSignature}${
-          process.env.SOLANA_NETWORK === 'devnet' ? '?cluster=devnet' : ''
-        }`,
+        blockchain: {
+          network: network,
+          transactionSignature: attestation.transactionSignature,
+          attestationAddress: attestation.attestationId,
+          schemaId: attestation.schemaId,
+          // Explorer URLs
+          solscanUrl: `https://solscan.io/tx/${attestation.transactionSignature}${clusterParam}`,
+          solanaExplorerUrl: `https://explorer.solana.com/tx/${attestation.transactionSignature}${clusterParam}`,
+          // Attestation PDA on Solscan
+          attestationPdaUrl: `https://solscan.io/account/${attestation.attestationId}${clusterParam}`,
+        },
         status: getAttestationStatus(attestation),
       },
     });
