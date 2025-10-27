@@ -1,0 +1,474 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  privyUserId         String               @unique @map("privy_user_id")
+  walletAddress       String?              @unique @map("wallet_address")
+  authMethod          AuthMethod           @map("auth_method")
+  walletType          WalletType?          @map("wallet_type")
+  email               String?
+  phone               String?
+  isCryptoNative      Boolean              @default(false) @map("is_crypto_native")
+  isVerified          Boolean              @default(false) @map("is_verified")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+  deletedAt           DateTime?            @map("deleted_at")
+  attestations        Attestation[]
+  auditLogs           AuditLog[]
+  biometricData       BiometricData[]
+  consents            Consent[]
+  dataSubjectRequests DataSubjectRequest[]
+  documents           Document[]
+  permissions         Permission[]
+  personalData        PersonalData?
+  verifications       Verification[]
+
+  @@index([privyUserId])
+  @@index([walletAddress])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model PersonalData {
+  id                 String           @id @default(cuid())
+  userId             String           @unique @map("user_id")
+  fullName           String           @map("full_name")
+  dateOfBirth        DateTime         @map("date_of_birth")
+  nationality        String
+  governmentIdType   GovernmentIdType @map("government_id_type")
+  governmentIdNumber String           @map("government_id_number")
+  governmentIdExpiry DateTime?        @map("government_id_expiry")
+  addressStreet      String?          @map("address_street")
+  addressCity        String?          @map("address_city")
+  addressState       String?          @map("address_state")
+  addressPostalCode  String?          @map("address_postal_code")
+  addressCountry     String           @map("address_country")
+  encryptionKeyId    String           @map("encryption_key_id")
+  encryptedAt        DateTime         @default(now()) @map("encrypted_at")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+  deleteScheduledAt  DateTime?        @map("delete_scheduled_at")
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("personal_data")
+}
+
+model BiometricData {
+  id                     String        @id @default(cuid())
+  userId                 String        @map("user_id")
+  biometricType          BiometricType @map("biometric_type")
+  dataHash               String        @map("data_hash")
+  encryptionKeyEncrypted String        @map("encryption_key_encrypted")
+  faceMatchScore         Float?        @map("face_match_score")
+  livenessVerified       Boolean       @default(false) @map("liveness_verified")
+  livenessScore          Float?        @map("liveness_score")
+  provider               String
+  providerReference      String        @map("provider_reference")
+  consentId              String        @map("consent_id")
+  verifiedAt             DateTime      @default(now()) @map("verified_at")
+  deleteAt               DateTime      @map("delete_at")
+  deletedAt              DateTime?     @map("deleted_at")
+  createdAt              DateTime      @default(now()) @map("created_at")
+  updatedAt              DateTime      @updatedAt @map("updated_at")
+  consent                Consent       @relation(fields: [consentId], references: [id])
+  user                   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([deleteAt])
+  @@index([deletedAt])
+  @@map("biometric_data")
+}
+
+model Consent {
+  id             String          @id @default(cuid())
+  userId         String          @map("user_id")
+  consentType    ConsentType     @map("consent_type")
+  consentGiven   Boolean         @default(false) @map("consent_given")
+  consentText    String          @map("consent_text")
+  givenAt        DateTime?       @map("given_at")
+  withdrawnAt    DateTime?       @map("withdrawn_at")
+  expiresAt      DateTime?       @map("expires_at")
+  ipAddress      String?         @map("ip_address")
+  userAgent      String?         @map("user_agent")
+  consentMethod  String          @map("consent_method")
+  consentVersion String          @map("consent_version")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  biometricData  BiometricData[]
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([consentType])
+  @@index([consentGiven])
+  @@map("consents")
+}
+
+model DataSubjectRequest {
+  id                 String                 @id @default(cuid())
+  userId             String                 @map("user_id")
+  requestType        DataSubjectRequestType @map("request_type")
+  requestReason      String?                @map("request_reason")
+  requestDetails     Json?                  @map("request_details")
+  status             RequestStatus          @default(PENDING)
+  statusMessage      String?                @map("status_message")
+  assignedTo         String?                @map("assigned_to")
+  processedBy        String?                @map("processed_by")
+  processedAt        DateTime?              @map("processed_at")
+  responseSentAt     DateTime?              @map("response_sent_at")
+  responseMethod     String?                @map("response_method")
+  verified           Boolean                @default(false)
+  verificationMethod String?                @map("verification_method")
+  verifiedAt         DateTime?              @map("verified_at")
+  requestedAt        DateTime               @default(now()) @map("requested_at")
+  deadline           DateTime
+  completedAt        DateTime?              @map("completed_at")
+  createdAt          DateTime               @default(now()) @map("created_at")
+  updatedAt          DateTime               @updatedAt @map("updated_at")
+  user               User                   @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([requestType])
+  @@index([status])
+  @@index([deadline])
+  @@map("data_subject_requests")
+}
+
+model Verification {
+  id                   String             @id @default(cuid())
+  userId               String             @map("user_id")
+  verificationLevel    VerificationLevel  @map("verification_level")
+  status               VerificationStatus @default(PENDING)
+  provider             KycProvider
+  providerReference    String?            @map("provider_reference")
+  documentsUploaded    Json?              @map("documents_uploaded")
+  verificationResult   Json?              @map("verification_result")
+  amlScreeningPassed   Boolean            @default(false) @map("aml_screening_passed")
+  sanctionsCheckPassed Boolean            @default(false) @map("sanctions_check_passed")
+  pepCheckPassed       Boolean            @default(false) @map("pep_check_passed")
+  riskLevel            RiskLevel          @map("risk_level")
+  riskScore            Int                @map("risk_score")
+  reviewedBy           String?            @map("reviewed_by")
+  reviewedAt           DateTime?          @map("reviewed_at")
+  rejectionReason      String?            @map("rejection_reason")
+  startedAt            DateTime           @default(now()) @map("started_at")
+  completedAt          DateTime?          @map("completed_at")
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+  retainUntil          DateTime?          @map("retain_until")
+  attestations         Attestation?
+  documents            Document[]
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([provider])
+  @@index([retainUntil])
+  @@map("verifications")
+}
+
+model Attestation {
+  id                   String             @id @default(cuid())
+  userId               String             @map("user_id")
+  verificationId       String             @unique @map("verification_id")
+  attestationId        String             @unique @map("attestation_id")
+  attestationHash      String             @map("attestation_hash")
+  transactionSignature String             @unique @map("transaction_signature")
+  schemaId             String             @map("schema_id")
+  attestationData      Json               @map("attestation_data")
+  verificationLevel    VerificationLevel  @map("verification_level")
+  jurisdiction         String
+  amlCompliant         Boolean            @map("aml_compliant")
+  riskScore            Int                @map("risk_score")
+  biometricVerified    Boolean            @map("biometric_verified")
+  issuedAt             DateTime           @map("issued_at")
+  expiresAt            DateTime           @map("expires_at")
+  revokedAt            DateTime?          @map("revoked_at")
+  revocationReason     String?            @map("revocation_reason")
+  isActive             Boolean            @default(true) @map("is_active")
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+  retainUntil          DateTime?          @map("retain_until")
+  shares               AttestationShare[]
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verification         Verification       @relation(fields: [verificationId], references: [id])
+
+  @@index([userId])
+  @@index([isActive])
+  @@index([expiresAt])
+  @@index([retainUntil])
+  @@map("attestations")
+}
+
+model Document {
+  id               String           @id @default(cuid())
+  userId           String           @map("user_id")
+  verificationId   String?          @map("verification_id")
+  documentType     DocumentType     @map("document_type")
+  documentCategory DocumentCategory @map("document_category")
+  title            String
+  description      String?
+  fileHash         String?          @map("file_hash")
+  fileSize         Int              @map("file_size")
+  mimeType         String           @map("mime_type")
+  encrypted        Boolean          @default(true)
+
+  // Encryption (AES-256-GCM with key wrapping for security)
+  encryptionKeyEncrypted String     @map("encryption_key_encrypted") // Encryption key encrypted with master key
+  encryptionIv     String           @map("encryption_iv")
+  encryptionTag    String           @map("encryption_tag")
+
+  issuedAt         DateTime?        @map("issued_at")
+  expiresAt        DateTime?        @map("expires_at")
+  status           DocumentStatus   @default(PENDING)
+  verifiedAt       DateTime?        @map("verified_at")
+  verifiedBy       String?          @map("verified_by")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  deleteAt         DateTime?        @map("delete_at")
+  arweaveUrl       String?          @map("arweave_url")
+  encryptedData    String?          @map("encrypted_data") @db.Text
+  encryptionKey    String?          @map("encryption_key") // DEPRECATED: Use encryptionKeyEncrypted instead
+  filename         String
+  ipfsHash         String?          @map("ipfs_hash")
+  metadata         Json?
+  retainUntil      DateTime?        @map("retain_until")
+  storageProvider  String           @default("DATABASE") @map("storage_provider")
+  uploadedAt       DateTime         @default(now()) @map("uploaded_at")
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verification     Verification?    @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([verificationId])
+  @@index([documentType])
+  @@index([status])
+  @@index([deleteAt])
+  @@map("documents")
+}
+
+model AttestationShare {
+  id             String      @id @default(cuid())
+  attestationId  String      @map("attestation_id")
+  sharedWith     String      @map("shared_with")
+  appName        String?     @map("app_name")
+  accessType     String      @map("access_type")
+  qrCode         String?     @map("qr_code")
+  deepLink       String?     @map("deep_link")
+  dataFields     Json?       @map("data_fields")
+  expiresAt      DateTime?   @map("expires_at")
+  revokedAt      DateTime?   @map("revoked_at")
+  isActive       Boolean     @default(true) @map("is_active")
+  accessCount    Int         @default(0) @map("access_count")
+  lastAccessedAt DateTime?   @map("last_accessed_at")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  attestation    Attestation @relation(fields: [attestationId], references: [id], onDelete: Cascade)
+
+  @@index([attestationId])
+  @@index([sharedWith])
+  @@map("attestation_shares")
+}
+
+model Permission {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  resource   String
+  resourceId String    @map("resource_id")
+  action     String
+  grantedTo  String    @map("granted_to")
+  expiresAt  DateTime? @map("expires_at")
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([resourceId])
+  @@map("permissions")
+}
+
+model AuditLog {
+  id                String      @id @default(cuid())
+  userId            String?     @map("user_id")
+  actorId           String?     @map("actor_id")
+  actorType         String?     @map("actor_type")
+  action            AuditAction
+  resourceType      String      @map("resource_type")
+  resourceId        String?     @map("resource_id")
+  description       String
+  metadata          Json?
+  legalBasis        String?     @map("legal_basis")
+  retentionCategory String?     @map("retention_category")
+  ipAddress         String?     @map("ip_address")
+  userAgent         String?     @map("user_agent")
+  location          String?
+  success           Boolean     @default(true)
+  errorMessage      String?     @map("error_message")
+  timestamp         DateTime    @default(now())
+  user              User?       @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([resourceType])
+  @@index([timestamp])
+  @@index([actorId, timestamp])
+  @@map("audit_logs")
+}
+
+enum AuthMethod {
+  EMAIL
+  PHONE
+  GOOGLE
+  APPLE
+  DISCORD
+  WALLET
+  SMS
+}
+
+enum WalletType {
+  EMBEDDED
+  EXTERNAL
+}
+
+enum GovernmentIdType {
+  PASSPORT
+  DRIVERS_LICENSE
+  NATIONAL_ID
+  RESIDENCE_PERMIT
+}
+
+enum BiometricType {
+  FACIAL_RECOGNITION
+  FINGERPRINT
+  IRIS_SCAN
+  VOICE_RECOGNITION
+}
+
+enum ConsentType {
+  BIOMETRIC_PROCESSING
+  DATA_PROCESSING
+  MARKETING_EMAIL
+  MARKETING_SMS
+  ANALYTICS_COOKIES
+  THIRD_PARTY_SHARING
+  DATA_RETENTION
+}
+
+enum DataSubjectRequestType {
+  ACCESS
+  RECTIFICATION
+  ERASURE
+  RESTRICTION
+  PORTABILITY
+  OBJECTION
+  AUTOMATED_DECISION
+}
+
+enum RequestStatus {
+  PENDING
+  IN_REVIEW
+  VERIFIED
+  PROCESSING
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+enum KycProvider {
+  STRIPE
+  CIVIC
+  SUMSUB
+  ONFIDO
+  INTERNAL
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum DocumentCategory {
+  IDENTITY_DOCUMENT
+  ADDRESS_PROOF
+  BIOMETRIC
+  SUPPORTING_DOCUMENT
+}
+
+enum DocumentStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  EXPIRED
+  DELETED
+}
+
+enum AuditAction {
+  USER_CREATED
+  USER_UPDATED
+  USER_DELETED
+  USER_LOGIN
+  USER_LOGOUT
+  DOCUMENT_UPLOADED
+  DOCUMENT_VIEWED
+  DOCUMENT_DOWNLOADED
+  DOCUMENT_SHARED
+  DOCUMENT_DELETED
+  VERIFICATION_STARTED
+  VERIFICATION_SUBMITTED
+  VERIFICATION_APPROVED
+  VERIFICATION_REJECTED
+  ATTESTATION_CREATED
+  ATTESTATION_SHARED
+  ATTESTATION_REVOKED
+  ATTESTATION_VIEWED
+  BIOMETRIC_CAPTURED
+  BIOMETRIC_VERIFIED
+  BIOMETRIC_DELETED
+  CONSENT_GIVEN
+  CONSENT_WITHDRAWN
+  DATA_ACCESS_REQUEST
+  DATA_EXPORT_REQUEST
+  DATA_DELETION_REQUEST
+  DATA_EXPORTED
+  DATA_DELETED
+  SECURITY_BREACH_DETECTED
+  SUSPICIOUS_ACTIVITY
+  ACCESS_DENIED
+  PASSWORD_RESET
+  MFA_ENABLED
+  ADMIN_ACCESS
+  CONFIGURATION_CHANGED
+  POLICY_UPDATED
+}
+
+enum VerificationLevel {
+  BASIC
+  ENHANCED
+  INSTITUTIONAL
+}
+
+enum VerificationStatus {
+  PENDING
+  PROCESSING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum DocumentType {
+  PASSPORT
+  DRIVERS_LICENSE
+  NATIONAL_ID
+  UTILITY_BILL
+  BANK_STATEMENT
+  PROOF_OF_ADDRESS
+  SELFIE
+  OTHER
+}
