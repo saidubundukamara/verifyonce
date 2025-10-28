@@ -90,7 +90,7 @@ export function usePrivyWallet(): UsePrivyWalletReturn {
 
     return {
       address: user.wallet.address,
-      walletClientType,
+      walletClientType: walletClientType || null,
       chainType: 'solana',
       isEmbedded,
       isExternal: !isEmbedded,

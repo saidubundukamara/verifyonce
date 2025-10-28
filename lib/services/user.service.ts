@@ -195,11 +195,13 @@ export class UserService {
       throw new Error('User not found');
     }
 
+    const userWithRelations = user as any;
+
     return {
-      verifications: user.verifications?.length || 0,
-      attestations: user.attestations?.length || 0,
-      documents: user.documents?.length || 0,
-      dataRequests: user.dataSubjectRequests?.length || 0,
+      verifications: userWithRelations.verifications?.length || 0,
+      attestations: userWithRelations.attestations?.length || 0,
+      documents: userWithRelations.documents?.length || 0,
+      dataRequests: userWithRelations.dataSubjectRequests?.length || 0,
     };
   }
 

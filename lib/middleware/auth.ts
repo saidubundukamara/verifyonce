@@ -97,9 +97,15 @@ export function withAuth<T extends any[]>(
       );
     }
 
+    // Resolve params if it's a Promise (Next.js 15)
+    const resolvedParams = context.params instanceof Promise 
+      ? await context.params 
+      : context.params;
+
     // Add userId to context
     const authContext = {
       ...context,
+      params: resolvedParams,
       userId: authResult.userId,
     };
 
@@ -125,8 +131,14 @@ export function withOptionalAuth<T extends any[]>(
   ): Promise<NextResponse> => {
     const authResult = await verifyPrivyAuth(request);
 
+    // Resolve params if it's a Promise (Next.js 15)
+    const resolvedParams = context.params instanceof Promise 
+      ? await context.params 
+      : context.params;
+
     const authContext = {
       ...context,
+      params: resolvedParams,
       userId: authResult.userId,
       authenticated: authResult.authenticated,
     };

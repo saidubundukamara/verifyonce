@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/middleware/auth';
 import { AttestationRepository } from '@/lib/repositories/attestation.repository';
-import { AuditService } from '@/lib/services/audit.service';
-import { AuditAction } from '@prisma/client';
 
 /**
  * GET /api/attestations

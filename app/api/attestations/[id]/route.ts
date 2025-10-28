@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/middleware/auth';
 import { AttestationRepository } from '@/lib/repositories/attestation.repository';
 import { VerificationRepository } from '@/lib/repositories/verification.repository';
+import { AuditLogRepository } from '@/lib/repositories/audit-log.repository';
 import { AuditService } from '@/lib/services/audit.service';
 import { AuditAction } from '@prisma/client';
+import prisma from '@/lib/prisma';
 
 /**
  * GET /api/attestations/:id
@@ -14,8 +16,9 @@ export const GET = withAuth(async (request: NextRequest, { userId, params }) => 
     const { id } = params;
 
     const attestationRepository = new AttestationRepository();
-    const verificationRepository = new VerificationRepository();
-    const auditService = new AuditService();
+    const verificationRepository = new VerificationRepository(prisma);
+    const auditLogRepository = new AuditLogRepository(prisma);
+    const auditService = new AuditService(auditLogRepository);
 
     // Fetch attestation
     const attestation = await attestationRepository.findById(id);
@@ -46,6 +49,7 @@ export const GET = withAuth(async (request: NextRequest, { userId, params }) => 
       action: AuditAction.ATTESTATION_VIEWED,
       resourceType: 'attestation',
       resourceId: attestation.id,
+      description: 'User viewed attestation details',
       metadata: {
         attestationId: attestation.attestationId,
         verificationLevel: attestation.verificationLevel,

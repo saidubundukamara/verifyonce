@@ -119,10 +119,12 @@ export class StorageService {
     });
 
     // Log document upload
-    await this.auditService.logAction({
+    await this.auditService.log({
       userId: request.userId,
-      action: 'DOCUMENT_UPLOADED',
-      resource: `Document:${document.id}`,
+      action: 'DOCUMENT_UPLOADED' as any,
+      resourceType: 'document',
+      resourceId: document.id,
+      description: 'Document uploaded for verification',
       metadata: {
         documentType: request.documentType,
         documentCategory: documentCategory,
@@ -192,10 +194,12 @@ export class StorageService {
     const data = Buffer.from(decrypted, 'base64');
 
     // Log document access
-    await this.auditService.logAction({
+    await this.auditService.log({
       userId: request.userId,
-      action: 'DOCUMENT_ACCESSED',
-      resource: `Document:${document.id}`,
+      action: 'DOCUMENT_ACCESSED' as any,
+      resourceType: 'document',
+      resourceId: document.id,
+      description: 'Document accessed for verification',
       metadata: {
         documentType: document.documentType,
       },
@@ -232,10 +236,12 @@ export class StorageService {
     await this.documentRepository.softDelete(documentId);
 
     // Log deletion
-    await this.auditService.logAction({
+    await this.auditService.log({
       userId,
-      action: 'DOCUMENT_DELETED',
-      resource: `Document:${documentId}`,
+      action: 'DOCUMENT_DELETED' as any,
+      resourceType: 'document',
+      resourceId: documentId,
+      description: 'Document deleted by user',
       metadata: {
         documentType: document.documentType,
       },

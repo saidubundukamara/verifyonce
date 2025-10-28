@@ -13,6 +13,7 @@
 import { PrismaClient, Verification, VerificationLevel } from '@prisma/client';
 import { prisma as prismaSingleton } from '@/lib/prisma';
 import { AttestationRepository } from '@/lib/repositories/attestation.repository';
+import { AuditLogRepository } from '@/lib/repositories/audit-log.repository';
 import { AuditService } from '@/lib/services/audit.service';
 import {
   createCredential,
@@ -144,7 +145,8 @@ export class AttestationService {
   constructor(prisma?: PrismaClient) {
     this.prisma = prisma ?? prismaSingleton;
     this.attestationRepo = new AttestationRepository(this.prisma);
-    this.auditService = new AuditService(this.prisma);
+    const auditLogRepo = new AuditLogRepository(this.prisma);
+    this.auditService = new AuditService(auditLogRepo);
   }
 
   /**
@@ -229,8 +231,8 @@ export class AttestationService {
       retainUntil.setFullYear(retainUntil.getFullYear() + 7); // 7 years retention
 
       const dbAttestation = await this.attestationRepo.create({
-        userId: verification.userId,
-        verificationId: verification.id,
+        user: { connect: { id: verification.userId } },
+        verification: { connect: { id: verification.id } },
         attestationId: attestationResult.attestationId,
         attestationHash: attestationResult.attestationId, // Using PDA as hash
         transactionSignature: attestationResult.signature,

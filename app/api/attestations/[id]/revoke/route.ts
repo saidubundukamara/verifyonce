@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/middleware/auth';
 import { AttestationRepository } from '@/lib/repositories/attestation.repository';
+import { AuditLogRepository } from '@/lib/repositories/audit-log.repository';
 import { AuditService } from '@/lib/services/audit.service';
-import { SASClient } from '@/lib/solana/sas-client';
+import { revokeAttestation } from '@/lib/solana/sas-client';
 import { AuditAction } from '@prisma/client';
+import prisma from '@/lib/prisma';
 
 /**
  * POST /api/attestations/:id/revoke
@@ -23,7 +25,8 @@ export const POST = withAuth(async (request: NextRequest, { userId, params }) =>
     }
 
     const attestationRepository = new AttestationRepository();
-    const auditService = new AuditService();
+    const auditLogRepository = new AuditLogRepository(prisma);
+    const auditService = new AuditService(auditLogRepository);
 
     // Fetch attestation
     const attestation = await attestationRepository.findById(id);
@@ -53,8 +56,7 @@ export const POST = withAuth(async (request: NextRequest, { userId, params }) =>
 
     // Revoke on-chain (if SAS is implemented)
     try {
-      const sasClient = new SASClient();
-      await sasClient.revokeAttestation(attestation.attestationId, reason);
+      await revokeAttestation(attestation.attestationId, reason);
     } catch (error) {
       console.warn('On-chain revocation not yet implemented:', error);
       // Continue with database revocation even if on-chain fails
@@ -73,6 +75,7 @@ export const POST = withAuth(async (request: NextRequest, { userId, params }) =>
       action: AuditAction.ATTESTATION_REVOKED,
       resourceType: 'attestation',
       resourceId: attestation.id,
+      description: `User revoked attestation: ${reason}`,
       metadata: {
         attestationId: attestation.attestationId,
         reason,

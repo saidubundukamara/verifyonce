@@ -92,7 +92,7 @@ export const GET = withAuth(async (request: NextRequest, { userId, params }) => 
         type: 'png',
       });
 
-      return new NextResponse(qrCode, {
+      return new NextResponse(new Uint8Array(qrCode), {
         headers: {
           'Content-Type': 'image/png',
           'Cache-Control': 'public, max-age=3600',

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/middleware/auth';
 import { AttestationRepository } from '@/lib/repositories/attestation.repository';
-import { prisma } from '@/lib/prisma';
+import { AuditLogRepository } from '@/lib/repositories/audit-log.repository';
 import { AuditService } from '@/lib/services/audit.service';
 import { AuditAction } from '@prisma/client';
 import { nanoid } from 'nanoid';
+import { prisma } from '@/lib/prisma';
 
 /**
  * POST /api/attestations/:id/share
@@ -23,7 +24,8 @@ export const POST = withAuth(async (request: NextRequest, { userId, params }) =>
     } = body;
 
     const attestationRepository = new AttestationRepository();
-    const auditService = new AuditService();
+    const auditLogRepository = new AuditLogRepository(prisma);
+    const auditService = new AuditService(auditLogRepository);
 
     // Fetch attestation
     const attestation = await attestationRepository.findById(id);
@@ -84,6 +86,7 @@ export const POST = withAuth(async (request: NextRequest, { userId, params }) =>
       action: AuditAction.ATTESTATION_SHARED,
       resourceType: 'attestation',
       resourceId: attestation.id,
+      description: `User shared attestation with ${sharedWith || 'public'}`,
       metadata: {
         shareId: share.id,
         sharedWith: sharedWith || 'public',

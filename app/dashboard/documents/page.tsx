@@ -72,7 +72,7 @@ export default function DocumentsPage() {
   const isCryptoNative = userData?.segment === 'crypto_native';
 
   // Placeholder data - will be replaced with actual API calls
-  const documents = [];
+  const documents: any[] = [];
   const hasDocuments = documents.length > 0;
 
   return (

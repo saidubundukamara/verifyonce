@@ -26,6 +26,8 @@ export class UserRepository {
         personalData: true,
         verifications: true,
         attestations: true,
+        documents: true,
+        dataSubjectRequests: true,
       },
     });
   }
