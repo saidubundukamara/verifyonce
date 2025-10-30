@@ -17,21 +17,44 @@ import prisma from '@/lib/prisma';
  */
 export async function POST(request: NextRequest) {
   try {
+    console.log('[Stripe Webhook] === WEBHOOK RECEIVED ===');
+
     // Get signature from headers
     const signature = request.headers.get('stripe-signature');
 
     if (!signature) {
-      console.error('Missing Stripe webhook signature');
+      console.error('[Stripe Webhook] ❌ Missing Stripe webhook signature');
+      console.error('[Stripe Webhook] Headers:', Object.fromEntries(request.headers.entries()));
       return NextResponse.json(
         { error: 'Missing signature' },
         { status: 401 }
       );
     }
 
-    // Get raw body for signature verification
-    const body = await request.text();
+    // Check if webhook secret is configured
+    if (!process.env.STRIPE_WEBHOOK_SECRET) {
+      console.error('[Stripe Webhook] ❌ STRIPE_WEBHOOK_SECRET not configured!');
+      console.error('[Stripe Webhook] Set it in .env.local from: stripe listen --forward-to localhost:3000/api/webhooks/stripe --print-secret');
+      return NextResponse.json(
+        { error: 'Webhook secret not configured' },
+        { status: 500 }
+      );
+    }
 
-    console.log('Received Stripe webhook');
+    console.log('[Stripe Webhook] ✓ Signature present, webhook secret configured');
+
+    // Get raw body for signature verification
+    // IMPORTANT: Do NOT parse this body! Pass it as-is to the provider
+    // The provider will verify the signature using the raw body, then parse it
+    const rawBody = await request.text();
+
+    // Parse just for logging (don't use this for webhook processing)
+    const payloadForLogging = JSON.parse(rawBody);
+    console.log('[Stripe Webhook] Event type:', payloadForLogging.type);
+    console.log('[Stripe Webhook] Event ID:', payloadForLogging.id);
+    if (payloadForLogging.data?.object?.metadata) {
+      console.log('[Stripe Webhook] Metadata:', payloadForLogging.data.object.metadata);
+    }
 
     // Initialize services
     const verificationRepository = new VerificationRepository(prisma);
@@ -47,14 +70,20 @@ export async function POST(request: NextRequest) {
       auditService
     );
 
-    // Handle webhook (parse JSON from body string)
-    const payload = JSON.parse(body);
-    await kycService.handleProviderWebhook('stripe', payload, signature);
+    // Pass raw body string for signature verification
+    await kycService.handleProviderWebhook('stripe', rawBody, signature);
+
+    console.log('[Stripe Webhook] ✓ Successfully processed webhook');
 
     // Return 200 to acknowledge receipt
     return NextResponse.json({ received: true }, { status: 200 });
   } catch (error) {
-    console.error('Stripe webhook processing error:', error);
+    console.error('[Stripe Webhook] ❌ WEBHOOK PROCESSING ERROR');
+    console.error('[Stripe Webhook] Error details:', error);
+    if (error instanceof Error) {
+      console.error('[Stripe Webhook] Error message:', error.message);
+      console.error('[Stripe Webhook] Error stack:', error.stack);
+    }
 
     // Still return 200 to prevent Stripe from retrying
     // We'll handle the error internally

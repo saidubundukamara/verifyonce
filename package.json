@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
-    "start": "next start"
+    "start": "next start",
+    "test:stripe-flow": "npx tsx scripts/test-stripe-verification-flow.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.17.1",

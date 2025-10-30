@@ -27,6 +27,7 @@ import {
   type AttestationResult,
   KYC_SCHEMA,
 } from '@/lib/solana/sas-client';
+import { retryWithBackoff, enhanceError } from '@/lib/solana/retry-utils';
 import { type Address } from '@solana/kit';
 
 // ============================================================================
@@ -49,13 +50,14 @@ export interface CreateAttestationResult {
 // ============================================================================
 
 // Store credential and schema info in-memory for the session
-// In production, you might want to store these in a config table
+// Values are loaded from environment variables set during platform initialization
 let PLATFORM_CREDENTIAL: CredentialResult | null = null;
 let PLATFORM_SCHEMA: SchemaResult | null = null;
 
 /**
  * Ensure the platform credential exists
  * Credential is shared across all attestations
+ * Loads from environment variables set during initialization
  */
 async function ensureCredentialExists(): Promise<CredentialResult> {
   // Check if we already have a credential in memory
@@ -64,38 +66,32 @@ async function ensureCredentialExists(): Promise<CredentialResult> {
     return PLATFORM_CREDENTIAL;
   }
 
-  // TODO: Check database for stored credential
-  // For now, we'll create a new one each time the server restarts
+  // Load from environment variables
+  const credentialPda = process.env.PLATFORM_CREDENTIAL_PDA;
+  const credentialBump = process.env.PLATFORM_CREDENTIAL_BUMP;
 
-  console.log('🔐 Creating platform credential...');
-
-  try {
-    // Create credential (wallet address not used for platform-wide credential)
-    const credential = await createCredential('verifyonce' as Address);
-
-    // Store in memory
-    PLATFORM_CREDENTIAL = credential;
-
-    console.log('✅ Platform credential created:', credential.credentialPda);
-
-    return credential;
-  } catch (error: any) {
-    // If credential already exists on-chain, that's okay
-    if (error.message?.includes('already in use') || error.message?.includes('AlreadyInUse')) {
-      console.log('ℹ️  Credential already exists on-chain, reusing...');
-
-      // Reconstruct credential info
-      // In production, fetch from database or config
-      throw new Error('Credential exists but not in database - manual intervention needed');
-    }
-
-    throw error;
+  if (!credentialPda || !credentialBump) {
+    throw new Error(
+      'Platform credential not initialized. Run: npx tsx scripts/init-platform-credential.ts'
+    );
   }
+
+  console.log('✅ Loading platform credential from config');
+
+  // Reconstruct credential result from environment
+  PLATFORM_CREDENTIAL = {
+    credentialPda: credentialPda as Address,
+    bump: parseInt(credentialBump, 10),
+    signature: 'N/A (loaded from config)',
+  };
+
+  return PLATFORM_CREDENTIAL;
 }
 
 /**
  * Ensure the KYC schema exists
  * Schema is shared across all attestations
+ * Loads from environment variables set during initialization
  */
 async function ensureSchemaExists(credentialPda: Address): Promise<SchemaResult> {
   // Check if we already have a schema in memory
@@ -104,33 +100,27 @@ async function ensureSchemaExists(credentialPda: Address): Promise<SchemaResult>
     return PLATFORM_SCHEMA;
   }
 
-  // TODO: Check database for stored schema
-  // For now, we'll create a new one each time the server restarts
+  // Load from environment variables
+  const schemaPda = process.env.PLATFORM_SCHEMA_PDA;
+  const schemaBump = process.env.PLATFORM_SCHEMA_BUMP;
 
-  console.log('📋 Creating KYC schema...');
-
-  try {
-    // Create schema
-    const schema = await createSchema(credentialPda);
-
-    // Store in memory
-    PLATFORM_SCHEMA = schema;
-
-    console.log('✅ KYC schema created:', schema.schemaId);
-
-    return schema;
-  } catch (error: any) {
-    // If schema already exists on-chain, that's okay
-    if (error.message?.includes('already in use') || error.message?.includes('AlreadyInUse')) {
-      console.log('ℹ️  Schema already exists on-chain, reusing...');
-
-      // Reconstruct schema info
-      // In production, fetch from database or config
-      throw new Error('Schema exists but not in database - manual intervention needed');
-    }
-
-    throw error;
+  if (!schemaPda || !schemaBump) {
+    throw new Error(
+      'Platform schema not initialized. Run: npx tsx scripts/init-platform-credential.ts'
+    );
   }
+
+  console.log('✅ Loading KYC schema from config');
+
+  // Reconstruct schema result from environment
+  PLATFORM_SCHEMA = {
+    schemaId: schemaPda,
+    schemaPda: schemaPda as Address,
+    bump: parseInt(schemaBump, 10),
+    signature: 'N/A (loaded from config)',
+  };
+
+  return PLATFORM_SCHEMA;
 }
 
 // ============================================================================
@@ -209,15 +199,23 @@ export class AttestationService {
       // 4. Build attestation data
       const attestationData = this.buildAttestationData(verification);
 
-      // 5. Create attestation on Solana
+      // 5. Create attestation on Solana (with retry logic)
       console.log('Step 3/3: Creating attestation on Solana...');
       const userWallet = verification.user.walletAddress || '';
 
-      const attestationResult = await createAttestation(
-        userWallet as Address,
-        credential.credentialPda,
-        schema.schemaId,
-        attestationData
+      const attestationResult = await retryWithBackoff(
+        () =>
+          createAttestation(
+            userWallet as Address,
+            credential.credentialPda,
+            schema.schemaId,
+            attestationData
+          ),
+        {
+          maxAttempts: 3,
+          initialDelayMs: 2000,
+          maxDelayMs: 10000,
+        }
       );
 
       console.log('✅ Attestation created on Solana!');

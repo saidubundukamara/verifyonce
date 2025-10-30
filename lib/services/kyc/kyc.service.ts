@@ -18,8 +18,11 @@ import { StripeIdentityProvider } from './stripe-identity.provider';
 import { VerificationRepository } from '@/lib/repositories/verification.repository';
 import { AttestationRepository } from '@/lib/repositories/attestation.repository';
 import { DocumentRepository } from '@/lib/repositories/document.repository';
+import { UserRepository } from '@/lib/repositories/user.repository';
+import { PersonalDataRepository } from '@/lib/repositories/personal-data.repository';
 import { AuditService } from '@/lib/services/audit.service';
 import { AttestationService } from '@/lib/services/attestation.service';
+import { UserService } from '@/lib/services/user.service';
 import {
   VerificationRequest,
   VerificationResult,
@@ -27,6 +30,7 @@ import {
   VerificationCost,
 } from '@/lib/types/kyc.types';
 import { VerificationLevel, VerificationStatus, Verification, Attestation, DocumentType as PrismaDocumentType } from '@prisma/client';
+import prisma from '@/lib/prisma';
 
 export interface StartVerificationRequest {
   userId: string;
@@ -244,17 +248,21 @@ export class KYCService {
    */
   async handleProviderWebhook(
     provider: string,
-    payload: any,
+    rawBody: string,
     signature: string
   ): Promise<void> {
+    console.log('[KYC Service] Processing webhook from provider:', provider);
+
     const providerInstance = KYCProviderFactory.getProvider(provider);
 
-    const result = await providerInstance.handleWebhook(payload, signature);
+    const result = await providerInstance.handleWebhook(rawBody, signature);
 
     if (!result) {
-      console.log('Webhook ignored (not a completion event)');
+      console.log('[KYC Service] Webhook ignored (not a completion event)');
       return;
     }
+
+    console.log('[KYC Service] Webhook processed, verification result:', result.status);
 
     // Find verification by provider ID
     const verification = await this.verificationRepository.findByProviderVerificationId(
@@ -272,6 +280,18 @@ export class KYCService {
     // Generate attestation if approved
     if (result.success && result.status === 'APPROVED') {
       await this.generateAttestation(verification.userId, verification.id, result);
+
+      // Mark user as verified
+      console.log('[KYC Service] Marking user as verified...');
+      const userRepository = new UserRepository(prisma);
+      const personalDataRepository = new PersonalDataRepository(prisma);
+      const userService = new UserService(
+        userRepository,
+        personalDataRepository,
+        this.auditService
+      );
+      await userService.markAsVerified(verification.userId);
+      console.log('[KYC Service] ✅ User marked as verified');
     }
   }
 

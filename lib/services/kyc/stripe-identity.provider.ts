@@ -219,35 +219,48 @@ export class StripeIdentityProvider extends KYCProvider {
     }
   }
 
-  async handleWebhook(payload: any, signature: string): Promise<VerificationResult | null> {
+  async handleWebhook(rawBody: string, signature: string): Promise<VerificationResult | null> {
     this.ensureInitialized();
 
     if (!this.webhookSecret) {
-      console.error('Webhook secret not configured');
+      console.error('[Stripe Provider] Webhook secret not configured');
       return null;
     }
 
     try {
-      // Verify webhook signature
+      // Verify webhook signature and parse event
+      // constructEvent does both signature verification AND JSON parsing
+      // It must receive the raw body string to match the signature
       const event = this.stripe!.webhooks.constructEvent(
-        JSON.stringify(payload),
+        rawBody,
         signature,
         this.webhookSecret
       );
 
+      console.log('[Stripe Provider] ✓ Webhook signature verified');
+      console.log('[Stripe Provider] Event type:', event.type);
+
       // Handle verification session events
       if (event.type === 'identity.verification_session.verified') {
+        console.log('[Stripe Provider] Processing verified session...');
         const session = event.data.object as Stripe.Identity.VerificationSession;
 
         return await this.processVerifiedSession(session);
       } else if (event.type === 'identity.verification_session.requires_input') {
-        console.log('Verification requires additional input:', event.data.object);
+        console.log('[Stripe Provider] Verification requires additional input:', event.data.object.id);
+        return null;
+      } else if (event.type === 'identity.verification_session.canceled') {
+        console.log('[Stripe Provider] Verification session canceled:', event.data.object.id);
         return null;
       }
 
+      console.log('[Stripe Provider] Ignoring webhook event type:', event.type);
       return null;
     } catch (error) {
-      console.error('Failed to process Stripe webhook:', error);
+      console.error('[Stripe Provider] ❌ Failed to process webhook:', error);
+      if (error instanceof Error) {
+        console.error('[Stripe Provider] Error message:', error.message);
+      }
       return null;
     }
   }

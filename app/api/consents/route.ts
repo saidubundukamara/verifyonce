@@ -21,16 +21,27 @@ import prisma from '@/lib/prisma';
  */
 export const GET = withAuth(async (request: NextRequest, { userId }) => {
   try {
+    // IMPORTANT: userId from withAuth is the Privy user ID, not the database user ID
+    // Resolve database user ID first
+    const user = await prisma.user.findUnique({
+      where: { privyUserId: userId },
+      select: { id: true },
+    });
+
+    if (!user) {
+      return createErrorResponse('User not found', 404);
+    }
+
     // Initialize repositories and services
     const consentRepository = new ConsentRepository(prisma);
     const auditLogRepository = new AuditLogRepository(prisma);
     const auditService = new AuditService(auditLogRepository);
     const consentService = new ConsentService(consentRepository, auditService);
 
-    // Get consent summary
-    const summary = await consentService.getConsentSummary(userId);
-    const activeConsents = await consentService.getActiveConsents(userId);
-    const history = await consentService.getConsentHistory(userId);
+    // Get consent summary using database user ID
+    const summary = await consentService.getConsentSummary(user.id);
+    const activeConsents = await consentService.getActiveConsents(user.id);
+    const history = await consentService.getConsentHistory(user.id);
 
     return createSuccessResponse({
       summary,
@@ -57,6 +68,17 @@ export const POST = withAuth(async (request: NextRequest, { userId }) => {
     // Validate consent type
     if (!consentType || !Object.values(ConsentType).includes(consentType)) {
       return createErrorResponse('Invalid consent type', 400);
+    }
+
+    // IMPORTANT: userId from withAuth is the Privy user ID, not the database user ID
+    // Resolve database user ID first
+    const user = await prisma.user.findUnique({
+      where: { privyUserId: userId },
+      select: { id: true },
+    });
+
+    if (!user) {
+      return createErrorResponse('User not found', 404);
     }
 
     // Get client info for audit
@@ -89,9 +111,9 @@ export const POST = withAuth(async (request: NextRequest, { userId }) => {
 
     const consentText = consentTexts[consentType] || 'User consent for ' + consentType;
 
-    // Record consent
+    // Record consent using database user ID
     const consent = await consentService.recordConsent(
-      userId,
+      user.id,
       consentType,
       consentText,
       'checkbox', // consent method
@@ -126,15 +148,26 @@ export const DELETE = withAuth(async (request: NextRequest, { userId }) => {
       return createErrorResponse('Invalid consent type', 400);
     }
 
+    // IMPORTANT: userId from withAuth is the Privy user ID, not the database user ID
+    // Resolve database user ID first
+    const user = await prisma.user.findUnique({
+      where: { privyUserId: userId },
+      select: { id: true },
+    });
+
+    if (!user) {
+      return createErrorResponse('User not found', 404);
+    }
+
     // Initialize repositories and services
     const consentRepository = new ConsentRepository(prisma);
     const auditLogRepository = new AuditLogRepository(prisma);
     const auditService = new AuditService(auditLogRepository);
     const consentService = new ConsentService(consentRepository, auditService);
 
-    // Find the active consent
+    // Find the active consent using database user ID
     const existingConsent = await consentRepository.findByUserAndType(
-      userId,
+      user.id,
       consentType
     );
 
@@ -146,8 +179,8 @@ export const DELETE = withAuth(async (request: NextRequest, { userId }) => {
       return createErrorResponse('Consent already withdrawn', 400);
     }
 
-    // Withdraw consent
-    const withdrawn = await consentService.withdrawConsent(userId, existingConsent.id);
+    // Withdraw consent using database user ID
+    const withdrawn = await consentService.withdrawConsent(user.id, existingConsent.id);
 
     return createSuccessResponse({
       consent: withdrawn,

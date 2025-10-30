@@ -80,6 +80,17 @@ export const POST = withAuth(async (request: NextRequest, { userId }) => {
       );
     }
 
+    // IMPORTANT: userId from withAuth is the Privy user ID, not the database user ID
+    // Resolve database user ID first
+    const user = await prisma.user.findUnique({
+      where: { privyUserId: userId },
+      select: { id: true },
+    });
+
+    if (!user) {
+      return createErrorResponse('User not found', 404);
+    }
+
     // Convert file to buffer
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
@@ -95,10 +106,10 @@ export const POST = withAuth(async (request: NextRequest, { userId }) => {
       auditService
     );
 
-    // Store document
+    // Store document using database user ID
     const document = await storageService.storeDocument(
       {
-        userId,
+        userId: user.id,
         documentType,
         fileData: buffer,
         filename: file.name,

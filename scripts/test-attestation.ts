@@ -30,8 +30,8 @@ async function testAttestationFlow() {
   console.log('=' .repeat(60));
 
   try {
-    // Test wallet address (example)
-    const testWalletAddress = '7rAKKfVW7jev1Hfyer3RbP4Y41TmZubkpxZRGJU6xATb' as Address;
+    // Test wallet address (fresh wallet for testing)
+    const testWalletAddress = 'G9j8K7GswFVuvdk9SKyiUp1nXXtmgjpWS9LvJ4gPRcmv' as Address;
 
     console.log('\n📍 Step 1: Creating Credential...\n');
     let credential;
