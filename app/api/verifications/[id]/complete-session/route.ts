@@ -276,9 +276,13 @@ export const POST = withAuth(
         }
 
         // Log completion
+        const auditAction = verificationResult.status === 'APPROVED'
+          ? 'VERIFICATION_APPROVED'
+          : 'VERIFICATION_REJECTED';
+
         await auditService.log({
           userId: user.id,
-          action: 'VERIFICATION_COMPLETED',
+          action: auditAction,
           resourceType: 'verification',
           resourceId: verificationId,
           description: `Verification ${verificationResult.status.toLowerCase()} via Stripe session`,

@@ -28,6 +28,7 @@ export async function GET() {
         appUrl: {
           configured: !!process.env.NEXT_PUBLIC_APP_URL,
           value: process.env.NEXT_PUBLIC_APP_URL || null,
+          message: '',
         },
         stripeConnection: {
           connected: false,
@@ -75,6 +76,8 @@ export async function GET() {
     // Check NEXT_PUBLIC_APP_URL
     if (!checks.checks.appUrl.configured) {
       checks.checks.appUrl.message = '⚠️  NEXT_PUBLIC_APP_URL not set, using default';
+    } else {
+      checks.checks.appUrl.message = `✓ App URL configured: ${checks.checks.appUrl.value}`;
     }
 
     // Test Stripe API connection

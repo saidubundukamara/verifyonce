@@ -192,7 +192,7 @@ export const POST = withAuth(async (request: NextRequest, { userId }) => {
     console.log('[Stripe Session] Session created successfully:', {
       sessionId: session.id,
       verificationUrl: session.url,
-      returnUrl: session.return_url,
+      returnUrl: returnUrl,
       status: session.status,
     });
 

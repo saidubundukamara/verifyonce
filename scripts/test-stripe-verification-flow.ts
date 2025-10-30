@@ -155,7 +155,6 @@ async function testCreateSession(): Promise<{
     logSuccess(`Session created: ${session.id}`);
     logInfo(`Status: ${session.status}`);
     logInfo(`URL: ${session.url}`);
-    logInfo(`Return URL: ${session.return_url}`);
 
     return {
       success: true,
