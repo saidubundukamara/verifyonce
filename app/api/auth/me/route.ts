@@ -31,8 +31,9 @@ export const GET = withAuth(async (request: NextRequest, { userId }) => {
       auditService
     );
 
-    // Find user by Privy ID
-    let user = await userService.findById(userId);
+    // IMPORTANT: userId from withAuth is the Privy user ID, not the database user ID
+    // Find user by Privy ID (not database ID)
+    let user = await userService.findByPrivyId(userId);
 
     // If user doesn't exist, create from Privy data
     if (!user) {

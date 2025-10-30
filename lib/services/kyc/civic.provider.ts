@@ -231,18 +231,22 @@ export class CivicKYCProvider extends KYCProvider {
     }
   }
 
-  async handleWebhook(payload: any, signature: string): Promise<VerificationResult | null> {
+  async handleWebhook(rawBody: string, signature: string): Promise<VerificationResult | null> {
     this.ensureInitialized();
+
+    // Parse the raw body
+    const payload = JSON.parse(rawBody);
 
     // Verify webhook signature
     if (!this.verifyWebhookSignature(payload, signature)) {
-      console.error('Invalid Civic webhook signature');
+      console.error('[Civic Provider] Invalid webhook signature');
       return null;
     }
 
     try {
       // Parse webhook payload
       const event = payload.event;
+      console.log('[Civic Provider] Processing webhook event:', event);
 
       if (event !== 'verification.completed' && event !== 'verification.failed') {
         // Not a completion event, ignore

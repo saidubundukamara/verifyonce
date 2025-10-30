@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/middleware/auth';
 import { AttestationRepository } from '@/lib/repositories/attestation.repository';
+import prisma from '@/lib/prisma';
 
 /**
  * GET /api/attestations
@@ -12,10 +13,24 @@ export const GET = withAuth(async (request: NextRequest, { userId }) => {
     const filter = searchParams.get('filter') || 'all'; // all, active, expiring, expired, revoked
     const level = searchParams.get('level'); // BASIC, ENHANCED, INSTITUTIONAL
 
+    // IMPORTANT: userId from withAuth is the Privy user ID, not the database user ID
+    // Resolve database user ID first
+    const user = await prisma.user.findUnique({
+      where: { privyUserId: userId },
+      select: { id: true },
+    });
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
     const attestationRepository = new AttestationRepository();
 
-    // Fetch user's attestations
-    const attestations = await attestationRepository.findByUserId(userId);
+    // Fetch user's attestations using database user ID
+    const attestations = await attestationRepository.findByUserId(user.id);
 
     // Apply filters
     let filtered = attestations;

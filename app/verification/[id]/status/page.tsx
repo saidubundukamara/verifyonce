@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { usePrivy } from '@privy-io/react-auth';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -49,12 +49,14 @@ export default function VerificationStatusPage() {
   const { authenticated } = usePrivy();
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
   const verificationId = params.id as string;
 
   const [data, setData] = useState<VerificationData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [processingSession, setProcessingSession] = useState(false);
 
   const fetchStatus = async () => {
     try {
@@ -80,13 +82,56 @@ export default function VerificationStatusPage() {
     }
   };
 
+  const completeSession = async (sessionId: string) => {
+    setProcessingSession(true);
+    try {
+      console.log('Processing Stripe session:', sessionId);
+      const response = await fetch(`/api/verifications/${verificationId}/complete-session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to complete session');
+      }
+
+      const result = await response.json();
+      console.log('Session completed:', result);
+
+      // Clean the URL by removing session_id parameter
+      const url = new URL(window.location.href);
+      url.searchParams.delete('session_id');
+      window.history.replaceState({}, '', url.toString());
+
+      // Fetch updated status
+      await fetchStatus();
+    } catch (err) {
+      console.error('Failed to complete session:', err);
+      setError(err instanceof Error ? err.message : 'Failed to process verification results');
+    } finally {
+      setProcessingSession(false);
+    }
+  };
+
   useEffect(() => {
     if (!authenticated) {
       router.push('/');
       return;
     }
 
-    fetchStatus();
+    // Check for session_id in URL (returned from Stripe)
+    const sessionId = searchParams.get('session_id');
+
+    if (sessionId) {
+      // Process Stripe session results immediately
+      console.log('Found session_id in URL, processing Stripe results...');
+      completeSession(sessionId);
+    } else {
+      // No session_id, just fetch regular status
+      fetchStatus();
+    }
   }, [authenticated, verificationId]);
 
   // Auto-refresh every 10 seconds for in-progress verifications
@@ -165,13 +210,17 @@ export default function VerificationStatusPage() {
     }
   };
 
-  if (loading) {
+  if (loading || processingSession) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50 py-12">
         <div className="container mx-auto px-4 max-w-2xl">
           <div className="text-center">
             <Loader2 className="h-12 w-12 animate-spin mx-auto text-indigo-600 mb-4" />
-            <p className="text-gray-600">Loading verification status...</p>
+            <p className="text-gray-600">
+              {processingSession
+                ? 'Processing your verification results from Stripe...'
+                : 'Loading verification status...'}
+            </p>
           </div>
         </div>
       </div>

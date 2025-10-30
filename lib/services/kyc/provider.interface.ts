@@ -101,12 +101,12 @@ export abstract class KYCProvider {
    * Process webhook notifications from the provider.
    * Most providers send async updates when verification completes.
    *
-   * @param payload - Webhook payload from provider
+   * @param rawBody - Raw webhook body string (for signature verification)
    * @param signature - Webhook signature for verification
    * @returns Parsed verification result
    */
   abstract handleWebhook(
-    payload: any,
+    rawBody: string,
     signature: string
   ): Promise<VerificationResult | null>;
 

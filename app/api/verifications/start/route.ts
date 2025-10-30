@@ -44,9 +44,22 @@ export const POST = withAuth(async (request: NextRequest, { userId }) => {
       return createErrorResponse('At least one document is required', 400);
     }
 
+    // IMPORTANT: userId from withAuth is the Privy user ID, not the database user ID
+    // Resolve database user ID first
+    const user = await prisma.user.findUnique({
+      where: { privyUserId: userId },
+      select: { id: true },
+    });
+
+    if (!user) {
+      return createErrorResponse('User not found', 404);
+    }
+
+    const dbUserId = user.id;
+
     // Check for existing pending or in-progress verifications
     const verificationRepository = new VerificationRepository(prisma);
-    const existingVerifications = await verificationRepository.findByUserId(userId);
+    const existingVerifications = await verificationRepository.findByUserId(dbUserId);
 
     const hasActiveVerification = existingVerifications.some(
       v => ['PENDING', 'IN_PROGRESS', 'SUBMITTED', 'UNDER_REVIEW'].includes(v.status)
@@ -72,10 +85,10 @@ export const POST = withAuth(async (request: NextRequest, { userId }) => {
       auditService
     );
 
-    // Start verification
+    // Start verification (use database user ID)
     const verification = await kycService.startVerification(
       {
-        userId,
+        userId: dbUserId,
         level: level as VerificationLevel,
         documentIds,
       },

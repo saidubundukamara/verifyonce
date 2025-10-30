@@ -34,14 +34,15 @@ export const GET = withAuth(async (request: NextRequest, { userId }) => {
       auditService
     );
 
-    // Get user with details
-    const user = await userService.getUserWithDetails(userId);
+    // IMPORTANT: userId from withAuth is the Privy user ID, not the database user ID
+    // Get user by Privy ID first
+    const user = await userService.findByPrivyId(userId);
 
     if (!user) {
       return createErrorResponse('User not found', 404);
     }
 
-    // Get user stats
+    // Get user stats using database ID
     const stats = await userService.getUserStats(user.id);
 
     return createSuccessResponse({
@@ -86,6 +87,14 @@ export const PUT = withAuth(async (request: NextRequest, { userId }) => {
       auditService
     );
 
+    // IMPORTANT: userId from withAuth is the Privy user ID, not the database user ID
+    // Get user by Privy ID first
+    const user = await userService.findByPrivyId(userId);
+
+    if (!user) {
+      return createErrorResponse('User not found', 404);
+    }
+
     // Parse request body
     const body = await request.json();
     const { email, phone } = body;
@@ -95,8 +104,8 @@ export const PUT = withAuth(async (request: NextRequest, { userId }) => {
       return createErrorResponse('At least one field (email or phone) is required', 400);
     }
 
-    // Update profile
-    const updatedUser = await userService.updateProfile(userId, {
+    // Update profile using database ID
+    const updatedUser = await userService.updateProfile(user.id, {
       email,
       phone,
     });

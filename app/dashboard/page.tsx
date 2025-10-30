@@ -18,6 +18,7 @@ import {
   Clock,
   XCircle,
   ArrowRight,
+  Share2,
 } from 'lucide-react';
 
 /**
@@ -148,9 +149,16 @@ export default function DashboardPage() {
                       <CheckCircle className="h-8 w-8 text-green-600" />
                     </div>
                     <h3 className="text-lg font-semibold mb-2">Verified</h3>
-                    <p className="text-gray-600">
+                    <p className="text-gray-600 mb-6">
                       Your identity has been successfully verified
                     </p>
+                    {/* Action buttons to access attestations */}
+                    <div className="flex gap-3 justify-center">
+                      <Button onClick={() => router.push('/attestations')}>
+                        View My Attestations
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
                 )}
               </CardContent>
@@ -158,19 +166,26 @@ export default function DashboardPage() {
 
             {/* Stats Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm font-medium text-gray-600">
-                    {isCryptoNative ? 'Attestations' : 'Verifications'}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center gap-2">
-                    <Award className="h-5 w-5 text-indigo-600" />
-                    <span className="text-2xl font-bold">{userData?.stats?.attestations || 0}</span>
-                  </div>
-                </CardContent>
-              </Card>
+              {/* Clickable Attestations Card */}
+              <button
+                onClick={() => router.push('/attestations')}
+                className="w-full text-left hover:scale-105 transition-transform"
+              >
+                <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-medium text-gray-600">
+                      {isCryptoNative ? 'Attestations' : 'Verifications'}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex items-center gap-2">
+                      <Award className="h-5 w-5 text-indigo-600" />
+                      <span className="text-2xl font-bold">{userData?.stats?.attestations || 0}</span>
+                      <ArrowRight className="h-4 w-4 ml-auto text-gray-400" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </button>
 
               <Card>
                 <CardHeader className="pb-3">
@@ -275,6 +290,14 @@ export default function DashboardPage() {
                 <CardTitle className="text-lg">Quick Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => router.push('/attestations')}
+                >
+                  <Award className="mr-2 h-4 w-4" />
+                  My Attestations
+                </Button>
                 <Button variant="outline" className="w-full justify-start" asChild>
                   <a href="/dashboard/settings">
                     <Settings className="mr-2 h-4 w-4" />
